@@ -1,0 +1,42 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "introduction": { "type": "string" },
+        "profilePicUrl": { "type": "string" }
+      },
+      "required": ["uid", "name", "email"]
+    },
+    "Referral": {
+      "title": "Referral",
+      "description": "Referral code data",
+      "type": "object",
+      "properties": {
+        "referrerUid": { "type": "string" },
+        "name": { "type": "string" },
+        "role": { "type": "string" },
+        "company": { "type": "string" },
+        "code": { "type": "string" },
+        "expiresAt": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "waitlisted", "approved"] }
+      },
+      "required": ["referrerUid", "name", "role", "company", "code", "expiresAt", "status"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "User profile documents"
+    },
+    "/referrals/{referralId}": {
+      "schema": { "$ref": "Referral" },
+      "description": "Referral code documents"
+    }
+  }
+}

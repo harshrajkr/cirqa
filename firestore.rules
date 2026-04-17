@@ -1,0 +1,71 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {uid}
+    // Fields:
+    //   - uid: string (required)
+    //   - name: string (required)
+    //   - email: string (required)
+    //   - introduction: string (optional, <500 chars)
+    //   - profilePicUrl: string (optional)
+    //
+    // Collection: referrals
+    // Document ID: {referralId}
+    // Fields:
+    //   - referrerUid: string (required)
+    //   - name: string (required, <100 chars)
+    //   - role: string (required, <100 chars)
+    //   - company: string (required, <100 chars)
+    //   - code: string (required, <50 chars)
+    //   - expiresAt: number (required)
+    //   - status: string (required, 'pending'|'waitlisted'|'approved')                
+    //
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+       return request.auth != null;
+    }
+    function isOwner(userId) {
+       return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    // Domain Validators
+    function isValidUser(data) {
+      return data.keys().hasAll(['name', 'email']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.email is string && data.email.matches('^[^@]+@[^@]+\\.[^@]+$') &&
+             (!('introduction' in data) || (data.introduction is string && data.introduction.size() < 500)) &&
+             (!('profilePicUrl' in data) || (data.profilePicUrl is string && data.profilePicUrl.size() < 2000));
+    }
+    
+    function isValidReferral(data) {
+       return data.keys().hasAll(['referrerUid', 'name', 'role', 'company', 'code', 'expiresAt', 'status']) &&
+              data.referrerUid == request.auth.uid &&
+              data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+              data.role is string && data.role.size() > 0 && data.role.size() < 100 &&
+              data.company is string && data.company.size() > 0 && data.company.size() < 100 &&
+              data.code is string && data.code.size() > 0 && data.code.size() < 50 &&
+              data.expiresAt is number &&
+              data.status in ['pending', 'waitlisted', 'approved'];
+    }
+
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && isValidUser(request.resource.data);
+      allow update: if isOwner(uid) && isValidUser(request.resource.data) && request.resource.data.name == resource.data.name && request.resource.data.email == resource.data.email;
+    }                
+
+    match /referrals/{referralId} {
+      allow read: if isAuthenticated() && resource.data.referrerUid == request.auth.uid;
+      allow create: if isAuthenticated() && isValidReferral(request.resource.data);
+      allow update: if false; // Referrals are immutable
+      allow delete: if false;
+    }
+  }
+}
